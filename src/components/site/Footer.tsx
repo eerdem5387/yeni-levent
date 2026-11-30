@@ -109,8 +109,16 @@ export function SiteFooter({ siteName, phone, email, address }: FooterProps) {
       <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-white/50 sm:px-5 md:px-8">
         <p>Powered By Levent College · © {new Date().getFullYear()} {siteName}</p>
         <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <Link href="/iletisim" className="hover:text-[#fab123]">
+          <Link href="/gizlilik-politikasi" className="hover:text-[#fab123]">
             Gizlilik ve Güvenlik Politikası
+          </Link>
+          <span aria-hidden>·</span>
+          <Link href="/kvkk-aydinlatma-metni" className="hover:text-[#fab123]">
+            KVKK Aydınlatma Metni
+          </Link>
+          <span aria-hidden>·</span>
+          <Link href="/uygulama-destek" className="hover:text-[#fab123]">
+            Uygulama Desteği
           </Link>
           <span aria-hidden>·</span>
           <Link href="/iletisim" className="hover:text-[#fab123]">
