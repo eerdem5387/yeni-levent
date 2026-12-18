@@ -190,3 +190,48 @@ model TournamentApplication {
   read            Boolean  @default(false)
   createdAt       DateTime @default(now())
 }
+
+model LevelTestEntry {
+  id              String    @id @default(cuid())
+  testKey         String    @default("fuar-ingilizce")
+  studentName     String
+  school          String
+  motherName      String    @default("")
+  motherPhone     String    @default("")
+  fatherName      String    @default("")
+  fatherPhone     String    @default("")
+  kvkkConsent     Boolean   @default(false)
+  status          String    @default("started")
+  correctCount    Int?
+  totalQuestions  Int?
+  score           Float?
+  level           String?
+  levelLabel      String?
+  answers         Json?
+  durationSeconds Int?
+  read            Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  completedAt     DateTime?
+
+  @@index([createdAt])
+  @@index([level])
+}
+
+/// Seviye tespit sınavı soruları (yönetim panelinden girilir).
+model LevelTestQuestion {
+  id          String   @id @default(cuid())
+  order       Int      @default(0)
+  /// Soru üstünde gösterilen yönerge (isteğe bağlı)
+  instruction String   @default("")
+  /// Soruya ait okuma parçası / paragraf (isteğe bağlı)
+  passage     String   @default("")
+  prompt      String
+  /// Şıklar sırasıyla (A, B, C, D, E)
+  options     String[]
+  /// Doğru şıkkın sırası (0 = A … 4 = E)
+  answer      Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([order])
+}

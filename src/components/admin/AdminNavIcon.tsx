@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   Images,
+  Languages,
   LayoutDashboard,
   Mail,
   MapPinned,
@@ -19,6 +20,7 @@ const icons = {
   mail: Mail,
   trophy: Trophy,
   puzzle: Puzzle,
+  languages: Languages,
   map: MapPinned,
   settings: Settings,
 } as const;

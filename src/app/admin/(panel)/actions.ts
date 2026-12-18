@@ -372,3 +372,98 @@ export async function deleteTournamentApplication(formData: FormData) {
   revalidatePath("/admin/turnuva-basvurulari");
   revalidatePath("/admin");
 }
+
+export async function deleteLevelTestEntry(formData: FormData) {
+  await requireAdmin();
+  await prisma.levelTestEntry.delete({
+    where: { id: String(formData.get("id")) },
+  });
+  revalidatePath("/admin/seviye-tespit");
+  revalidatePath("/admin");
+}
+
+const LEVEL_TEST_QUESTIONS_PATH = "/admin/seviye-tespit/sorular";
+
+function readLevelTestQuestionForm(formData: FormData) {
+  const instruction = String(formData.get("instruction") || "").trim();
+  const passage = String(formData.get("passage") || "").trim();
+  const prompt = String(formData.get("prompt") || "").trim();
+  const rawOptions = ["A", "B", "C", "D", "E"].map((letter) =>
+    String(formData.get(`option${letter}`) || "").trim(),
+  );
+  const answerLetter = String(formData.get("answer") || "");
+  const answerIndex = ["A", "B", "C", "D", "E"].indexOf(answerLetter);
+
+  // Boş şıklar yalnızca sondan bırakılabilir (ör. 4 şıklı soru: E boş).
+  const lastFilled = rawOptions.reduce((last, o, i) => (o ? i : last), -1);
+  const options = rawOptions.slice(0, lastFilled + 1);
+
+  if (!prompt) return { error: "Soru metni boş olamaz." };
+  if (options.length < 2) return { error: "En az iki şık (A ve B) doldurulmalı." };
+  if (options.some((o) => !o)) {
+    return { error: "Şıklar arasında boşluk bırakmayın (ör. B boşken C dolu olamaz)." };
+  }
+  if (answerIndex < 0 || answerIndex >= options.length) {
+    return { error: "Doğru cevabı dolu şıklardan biri olarak seçin." };
+  }
+  return { data: { instruction, passage, prompt, options, answer: answerIndex } };
+}
+
+function questionFormRedirect(base: string, error: string) {
+  redirect(`${base}${base.includes("?") ? "&" : "?"}hata=${encodeURIComponent(error)}`);
+}
+
+export async function saveLevelTestQuestion(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") || "");
+  const next = String(formData.get("next") || "list");
+  const formPath = id ? `${LEVEL_TEST_QUESTIONS_PATH}/${id}` : `${LEVEL_TEST_QUESTIONS_PATH}/yeni`;
+
+  const parsed = readLevelTestQuestionForm(formData);
+  if (!parsed.data) {
+    questionFormRedirect(formPath, parsed.error ?? "Form geçersiz.");
+    return;
+  }
+
+  if (id) {
+    await prisma.levelTestQuestion.update({ where: { id }, data: parsed.data });
+  } else {
+    const last = await prisma.levelTestQuestion.findFirst({
+      orderBy: { order: "desc" },
+      select: { order: true },
+    });
+    await prisma.levelTestQuestion.create({
+      data: { ...parsed.data, order: (last?.order ?? 0) + 1 },
+    });
+  }
+
+  revalidatePath(LEVEL_TEST_QUESTIONS_PATH);
+  revalidatePath("/seviye-tespit");
+  redirect(next === "new" ? `${LEVEL_TEST_QUESTIONS_PATH}/yeni?kaydedildi=1` : LEVEL_TEST_QUESTIONS_PATH);
+}
+
+export async function deleteLevelTestQuestion(formData: FormData) {
+  await requireAdmin();
+  await prisma.levelTestQuestion.delete({ where: { id: String(formData.get("id")) } });
+  revalidatePath(LEVEL_TEST_QUESTIONS_PATH);
+  revalidatePath("/seviye-tespit");
+}
+
+export async function moveLevelTestQuestion(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const direction = String(formData.get("direction")) === "up" ? -1 : 1;
+  const all = await prisma.levelTestQuestion.findMany({
+    orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+    select: { id: true },
+  });
+  const index = all.findIndex((q) => q.id === id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= all.length) return;
+  [all[index], all[target]] = [all[target], all[index]];
+  await prisma.$transaction(
+    all.map((q, i) => prisma.levelTestQuestion.update({ where: { id: q.id }, data: { order: i + 1 } })),
+  );
+  revalidatePath(LEVEL_TEST_QUESTIONS_PATH);
+  revalidatePath("/seviye-tespit");
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   CalendarDays,
+  Languages,
   Mail,
   MapPinned,
   Puzzle,
@@ -12,7 +13,7 @@ import { AdminPageHeader } from "@/components/admin/ui";
 import { prisma } from "@/lib/prisma";
 
 export default async function AdminDashboard() {
-  const [events, messages, staff, competitionApps, tournamentApps, tripApps] =
+  const [events, messages, staff, competitionApps, tournamentApps, tripApps, levelTests] =
     await Promise.all([
       prisma.event.count(),
       prisma.contactMessage.count(),
@@ -20,6 +21,7 @@ export default async function AdminDashboard() {
       prisma.competitionApplication.count(),
       prisma.tournamentApplication.count(),
       prisma.tripApplication.count(),
+      prisma.levelTestEntry.count(),
     ]);
 
   const cards = [
@@ -65,12 +67,20 @@ export default async function AdminDashboard() {
       icon: MapPinned,
       tone: "bg-[#e0f2fe] text-[#0369a1]",
     },
+    {
+      label: "Seviye Tespit Sınavı",
+      value: levelTests,
+      href: "/admin/seviye-tespit",
+      icon: Languages,
+      tone: "bg-[#ecfccb] text-[#4d7c0f]",
+    },
   ];
 
   const shortcuts = [
     { href: "/admin/gezi-basvurulari", label: "Gezi başvurularını incele" },
     { href: "/admin/yarisma-basvurulari", label: "Yarışma başvurularını incele" },
     { href: "/admin/turnuva-basvurulari", label: "Turnuva başvurularını incele" },
+    { href: "/admin/seviye-tespit", label: "Seviye tespit sonuçlarını incele" },
     { href: "/admin/mesajlar", label: "Gelen mesajları aç" },
     { href: "/admin/ayarlar", label: "Site ayarlarını güncelle" },
   ];
