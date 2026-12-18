@@ -34,7 +34,6 @@ export function validateLevelTestForm(input: LevelTestFormInput) {
   let error: string | null = null;
 
   const parent = (label: string, name: string, phone: string) => {
-    if (!name && !phone) return null;
     if (!isValidPersonName(name)) return `${label} adını ve soyadını yazın (yalnızca harf).`;
     if (!isValidPhone(phone)) return `${label} telefonunu 05xx xxx xx xx biçiminde yazın.`;
     return null;
@@ -48,9 +47,6 @@ export function validateLevelTestForm(input: LevelTestFormInput) {
     error =
       parent("Anne", data.motherName, data.motherPhone) ??
       parent("Baba", data.fatherName, data.fatherPhone);
-    if (!error && !data.motherName && !data.fatherName) {
-      error = "En az bir velinin (anne veya baba) adını ve telefonunu yazın.";
-    }
     if (!error && !data.kvkkConsent) {
       error = "Devam etmek için KVKK aydınlatma metnini onaylayın.";
     }

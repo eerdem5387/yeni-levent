@@ -327,7 +327,7 @@ export function LevelTestApp({ questions }: { questions: PublicLevelQuestion[] }
                 Veli Bilgileri
               </h2>
               <p className="mb-3 text-xs text-[#39557e]/80">
-                En az bir velinin adı ve telefonu zorunludur.
+                Tüm alanların doldurulması zorunludur.
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 {(
