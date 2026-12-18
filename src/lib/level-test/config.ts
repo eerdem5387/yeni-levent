@@ -17,16 +17,17 @@ export const levelTestInfo = {
 export type LevelBand = {
   code: string;
   label: string;
-  /** 40 soruluk sınavda bu seviye için gereken en az doğru sayısı. */
+  /** 10 soruluk sınavda bu seviye için gereken en az doğru sayısı. */
   minCorrect: number;
   description: string;
 };
 
 /**
  * ENGLISH PLACEMENT TEST – ASSESSMENT RUBRIC (CEFR)
- * 40 soru · 100 puan · soru başı 2,5 puan. Küçükten büyüğe sıralı olmalı.
+ * 10 soru · 100 puan · soru başı 10 puan. Küçükten büyüğe sıralı olmalı.
+ * 0–2 A1 · 3–4 A2 · 5–6 B1 · 7–8 B2 · 9–10 C1
  */
-export const RUBRIC_QUESTION_COUNT = 40;
+export const RUBRIC_QUESTION_COUNT = 10;
 export const TOTAL_POINTS = 100;
 
 export const levelBands: LevelBand[] = [
@@ -39,44 +40,38 @@ export const levelBands: LevelBand[] = [
   {
     code: "A2",
     label: "Elementary",
-    minCorrect: 9,
+    minCorrect: 3,
     description: "Sık kullanılan ifadeleri anlıyor; basit cümlelerle kendini ifade edebiliyor.",
   },
   {
     code: "B1",
     label: "Intermediate",
-    minCorrect: 15,
+    minCorrect: 5,
     description: "Tanıdık konulardaki ana fikirleri anlıyor; dil bilgisini büyük ölçüde doğru kullanıyor.",
   },
   {
     code: "B2",
     label: "Upper-Intermediate",
-    minCorrect: 22,
+    minCorrect: 7,
     description: "Karmaşık yapıları anlıyor; akıcı ve doğru bir dil kullanımı var.",
   },
   {
     code: "C1",
     label: "Advanced",
-    minCorrect: 29,
+    minCorrect: 9,
     description: "İleri düzey dil bilgisi ve kelime hâkimiyeti gösteriyor.",
-  },
-  {
-    code: "C2",
-    label: "Proficient",
-    minCorrect: 36,
-    description: "Dili neredeyse ana dili düzeyinde, çok yetkin biçimde kullanıyor.",
   },
 ];
 
-/** 100 üzerinden puan (40 soruda soru başı 2,5). */
+/** 100 üzerinden puan (10 soruda soru başı 10). */
 export function calculateScore(correct: number, total: number) {
   if (total <= 0) return 0;
   return Math.round((correct / total) * TOTAL_POINTS * 10) / 10;
 }
 
 /**
- * Doğru sayısına göre seviye. Soru sayısı 40'tan farklıysa doğru sayısı
- * 40'lık ölçeğe oranlanır.
+ * Doğru sayısına göre seviye. Soru sayısı 10'dan farklıysa doğru sayısı
+ * 10'luk ölçeğe oranlanır.
  */
 export function getLevelBand(correct: number, total: number): LevelBand {
   const normalized = total > 0 ? (correct / total) * RUBRIC_QUESTION_COUNT : 0;

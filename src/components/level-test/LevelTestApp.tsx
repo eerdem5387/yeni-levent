@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, RotateCcw, XCircle } from "lucide-react";
 import { formatScore, levelTestInfo, type PublicLevelQuestion } from "@/lib/level-test/config";
 import { validateLevelTestForm } from "@/lib/level-test/validation";
 import {
@@ -25,6 +25,8 @@ type Session = {
   studentName: string;
   startedAt: number;
   answers: Record<string, number>;
+  /** soru id → doğru şık (işaretlendikten sonra sunucudan gelir) */
+  revealed?: Record<string, number>;
   index: number;
 };
 
@@ -65,6 +67,8 @@ export function LevelTestApp({ questions }: { questions: PublicLevelQuestion[] }
   const [result, setResult] = useState<Result>(null);
   const [resetIn, setResetIn] = useState<number>(levelTestInfo.resetAfterSeconds);
   const submittingRef = useRef(false);
+  const [checking, setChecking] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState("");
 
   // Yanlışlıkla sayfa yenilenirse yarım kalan sınavı geri yükle.
   useEffect(() => {
@@ -190,11 +194,43 @@ export function LevelTestApp({ questions }: { questions: PublicLevelQuestion[] }
     }
   }
 
-  function choose(questionId: string, optionIndex: number) {
-    setSession((s) => {
-      if (!s) return s;
-      return { ...s, answers: { ...s.answers, [questionId]: optionIndex } };
-    });
+  async function choose(questionId: string, optionIndex: number) {
+    if (!session || checking || session.revealed?.[questionId] !== undefined) return;
+    setChecking(questionId);
+    setCheckError("");
+    setSession((s) => (s ? { ...s, answers: { ...s.answers, [questionId]: optionIndex } } : s));
+    try {
+      const res = await fetch("/api/seviye-tespit/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: session.id, questionId, choice: optionIndex }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || typeof body.correct !== "number") {
+        throw new Error(body.error || "Cevap kontrol edilemedi.");
+      }
+      setSession((s) =>
+        s
+          ? {
+              ...s,
+              answers: { ...s.answers, [questionId]: body.choice },
+              revealed: { ...s.revealed, [questionId]: body.correct },
+            }
+          : s,
+      );
+    } catch (err) {
+      setSession((s) => {
+        if (!s) return s;
+        const answers = { ...s.answers };
+        delete answers[questionId];
+        return { ...s, answers };
+      });
+      setCheckError(
+        `${err instanceof Error ? err.message : "Bir hata oluştu."} Lütfen tekrar işaretleyin.`,
+      );
+    } finally {
+      setChecking(null);
+    }
   }
 
   function goTo(index: number) {
@@ -249,7 +285,7 @@ export function LevelTestApp({ questions }: { questions: PublicLevelQuestion[] }
               Sınava başlamadan önce bilgilerinizi girin
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#39557e]">
-              {questions.length} soruluk test · sorular arasında ileri ve geri gidebilirsiniz
+              {questions.length} soruluk test · işaretlediğin cevabın doğru olup olmadığını hemen görürsün; işaretlenen cevap değiştirilemez
             </p>
 
             <section className="mt-7">
@@ -380,7 +416,9 @@ export function LevelTestApp({ questions }: { questions: PublicLevelQuestion[] }
             session={session}
             submitting={stage === "submitting"}
             submitError={submitError}
-            onChoose={choose}
+            checking={checking}
+            checkError={checkError}
+            onChoose={(qid, i) => void choose(qid, i)}
             onGoTo={goTo}
             onSubmit={() => void submit()}
           />
@@ -435,6 +473,8 @@ function ExamView({
   session,
   submitting,
   submitError,
+  checking,
+  checkError,
   onChoose,
   onGoTo,
   onSubmit,
@@ -443,6 +483,8 @@ function ExamView({
   session: Session;
   submitting: boolean;
   submitError: string;
+  checking: string | null;
+  checkError: string;
   onChoose: (questionId: string, optionIndex: number) => void;
   onGoTo: (index: number) => void;
   onSubmit: () => void;
@@ -452,6 +494,11 @@ function ExamView({
   const isLast = session.index === questions.length - 1;
 
   if (!question) return null;
+
+  const chosen = session.answers[question.id];
+  const correct = session.revealed?.[question.id];
+  const isRevealed = correct !== undefined;
+  const isChecking = checking === question.id;
 
   return (
     <div className="space-y-5">
@@ -488,30 +535,63 @@ function ExamView({
 
         <div className="mt-6 grid gap-3">
           {question.options.map((option, i) => {
-            const selected = session.answers[question.id] === i;
+            const selected = chosen === i;
+            const isCorrect = isRevealed && correct === i;
+            const isWrong = isRevealed && selected && correct !== i;
+            const tone = isCorrect
+              ? "border-[#0f7a45] bg-[#e3f5eb] text-[#0b5a33]"
+              : isWrong
+                ? "border-[#C0000C] bg-[#fde8ea] text-[#8a0009]"
+                : selected
+                  ? "border-[#1363df] bg-[#e7effc] text-[#082a5e]"
+                  : isRevealed
+                    ? "border-[#e7effc] bg-[#f8fbff] text-[#082a5e]/60"
+                    : "border-[#e7effc] bg-[#f8fbff] text-[#082a5e] hover:border-[#1363df]/40";
+            const badge = isCorrect
+              ? "bg-[#0f7a45] text-white"
+              : isWrong
+                ? "bg-[#C0000C] text-white"
+                : selected
+                  ? "bg-[#1363df] text-white"
+                  : "bg-white text-[#1363df]";
             return (
               <button
                 key={i}
                 type="button"
-                disabled={submitting}
+                disabled={submitting || isRevealed || Boolean(checking)}
                 onClick={() => onChoose(question.id, i)}
-                className={`flex items-center gap-4 rounded-2xl border-2 px-4 py-4 text-left text-base transition sm:text-lg ${
-                  selected
-                    ? "border-[#1363df] bg-[#e7effc] text-[#082a5e]"
-                    : "border-[#e7effc] bg-[#f8fbff] text-[#082a5e] hover:border-[#1363df]/40"
-                }`}
+                className={`flex items-center gap-4 rounded-2xl border-2 px-4 py-4 text-left text-base transition disabled:cursor-default sm:text-lg ${tone}`}
               >
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                    selected ? "bg-[#1363df] text-white" : "bg-white text-[#1363df]"
-                  }`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${badge}`}
                 >
                   {LETTERS[i]}
                 </span>
-                {option}
+                <span className="flex-1">{option}</span>
+                {isCorrect && <CheckCircle2 className="h-6 w-6 shrink-0 text-[#0f7a45]" aria-hidden />}
+                {isWrong && <XCircle className="h-6 w-6 shrink-0 text-[#C0000C]" aria-hidden />}
               </button>
             );
           })}
+        </div>
+
+        <div aria-live="polite">
+          {isChecking && <p className="mt-4 text-sm text-[#39557e]">Kontrol ediliyor...</p>}
+          {isRevealed &&
+            (chosen === correct ? (
+              <p className="mt-4 flex items-center gap-2 rounded-xl bg-[#e3f5eb] px-4 py-3 text-base font-semibold text-[#0b5a33]">
+                <CheckCircle2 className="h-5 w-5" aria-hidden />
+                Doğru cevap!
+              </p>
+            ) : (
+              <p className="mt-4 flex items-center gap-2 rounded-xl bg-[#fde8ea] px-4 py-3 text-base font-semibold text-[#8a0009]">
+                <XCircle className="h-5 w-5" aria-hidden />
+                Yanlış. Doğru cevap: {LETTERS[correct]}
+              </p>
+            ))}
+          {checkError && !isChecking && !isRevealed && (
+            <p className="mt-4 rounded-xl bg-[#fde8ea] px-4 py-3 text-sm text-[#C0000C]">{checkError}</p>
+          )}
         </div>
       </section>
 

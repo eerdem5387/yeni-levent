@@ -16,7 +16,7 @@ export async function POST(req: Request) {
 
     const entry = await prisma.levelTestEntry.findUnique({
       where: { id: body.id },
-      select: { id: true, status: true, createdAt: true },
+      select: { id: true, status: true, createdAt: true, answers: true },
     });
     if (!entry) {
       return NextResponse.json({ error: "Sınav kaydı bulunamadı." }, { status: 404 });
@@ -25,11 +25,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Bu sınav zaten tamamlandı." }, { status: 409 });
     }
 
+    // İşaretlenirken kilitlenen (sunucuda saklanan) cevaplar önceliklidir.
+    const locked =
+      entry.answers && typeof entry.answers === "object" && !Array.isArray(entry.answers)
+        ? (entry.answers as Record<string, number>)
+        : {};
+
     const levelTestQuestions = await loadLevelTestQuestions();
     const answers: Record<string, number> = {};
     let correctCount = 0;
     for (const question of levelTestQuestions) {
-      const chosen = body.answers[question.id];
+      const chosen =
+        typeof locked[question.id] === "number" ? locked[question.id] : body.answers[question.id];
       if (chosen === undefined || chosen >= question.options.length) continue;
       answers[question.id] = chosen;
       if (chosen === question.answer) correctCount += 1;
